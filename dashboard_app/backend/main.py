@@ -5,7 +5,7 @@ _here = os.path.dirname(os.path.abspath(__file__))
 if _here not in sys.path:
     sys.path.insert(0, _here)
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, Request, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
@@ -23,8 +23,9 @@ frontend_path = os.path.join(os.path.dirname(__file__), "../frontend")
 app.mount("/app", StaticFiles(directory=frontend_path, html=True), name="frontend")
 
 @app.get("/")
-def root():
-    return RedirectResponse(url="/app/")
+def root(request: Request):
+    prefix = request.headers.get("X-Forwarded-Prefix", "").rstrip("/")
+    return RedirectResponse(url=f"{prefix}/app/")
 
 print("Initializing AI Predictor...")
 try:

@@ -1,6 +1,14 @@
 /* ===========================
    NeuroSight — app.js
    =========================== */
+/** Works at /, :8000, or behind nginx at /caseinsights/ */
+function apiBase() {
+    const path = window.location.pathname;
+    const m = path.match(/^(\/caseinsights)(?:\/|$)/);
+    return window.location.origin + (m ? m[1] : '');
+}
+const API_BASE = apiBase();
+
 document.addEventListener('DOMContentLoaded', () => {
     const fileInput = document.getElementById('file-input');
     const uploadZone = document.getElementById('upload-zone');
@@ -55,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formData.append('file', file);
         loadingOverlay.style.display = 'flex';
 
-        fetch('http://localhost:8000/api/upload', { method: 'POST', body: formData })
+        fetch(`${API_BASE}/api/upload`, { method: 'POST', body: formData })
             .then(res => { if (!res.ok) throw new Error('Upload failed'); return res.json(); })
             .then(data => {
                 loadingOverlay.style.display = 'none';
@@ -110,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let bertPollInterval = null;
 
     function fetchBERTStatus() {
-        fetch('http://localhost:8000/api/bert/status')
+        fetch(`${API_BASE}/api/bert/status`)
             .then(r => r.json())
             .then(s => updateBERTUI(s))
             .catch(() => { });
@@ -182,7 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function startBERTPoll() {
         if (bertPollInterval) return;
         bertPollInterval = setInterval(() => {
-            fetch('http://localhost:8000/api/bert/status')
+            fetch(`${API_BASE}/api/bert/status`)
                 .then(r => r.json())
                 .then(s => {
                     updateBERTUI(s);
@@ -202,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.innerText = 'Starting...';
         document.getElementById('bert-progress-wrap').style.display = 'block';
         document.getElementById('bert-progress-bar').style.width = '2%';
-        fetch('http://localhost:8000/api/bert/train', { method: 'POST' })
+        fetch(`${API_BASE}/api/bert/train`, { method: 'POST' })
             .then(r => r.json())
             .then(resp => {
                 if (resp.status === 'already_training') {
@@ -248,12 +256,17 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         });
 
+<<<<<<< Updated upstream
         fetch('http://localhost:8000/api/bert/predict', { method: 'POST' })
             .then(r => { 
                 if (r.status === 499) throw new Error('Prediction aborted by user.');
                 if (!r.ok) throw new Error('Prediction failed'); 
                 return r.json(); 
             })
+=======
+        fetch(`${API_BASE}/api/bert/predict`, { method: 'POST' })
+            .then(r => { if (!r.ok) throw new Error('Prediction failed'); return r.json(); })
+>>>>>>> Stashed changes
             .then(data => {
                 document.getElementById('loading-overlay').style.display = 'none';
                 document.getElementById('loading-abort-btn').style.display = 'none';
@@ -928,7 +941,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const body = document.getElementById('modal-body');
         body.innerHTML = '<div class="spinner" style="margin:32px auto;"></div>';
 
-        fetch(`http://localhost:8000/api/case/${encodeURIComponent(currentCaseNumber)}`)
+        fetch(`${API_BASE}/api/case/${encodeURIComponent(currentCaseNumber)}`)
             .then(r => { if (!r.ok) throw new Error('Not found'); return r.json(); })
             .then(data => buildModalBody(data))
             .catch(() => { body.innerHTML = '<p style="padding:16px">Could not load case details.</p>'; });
@@ -1022,7 +1035,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const category = document.getElementById('override-input').value;
         if (!category) return;
 
-        fetch('http://localhost:8000/api/feedback', {
+        fetch(`${API_BASE}/api/feedback`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ case_number: currentCaseNumber, corrected_category: category })
@@ -1097,7 +1110,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.forceRetrain = function () {
         const btn = document.querySelector('[onclick="forceRetrain()"]');
         if (btn) { btn.innerText = 'Retraining...'; btn.disabled = true; }
-        fetch('http://localhost:8000/api/retrain', { method: 'POST' })
+        fetch(`${API_BASE}/api/retrain`, { method: 'POST' })
             .then(r => r.json())
             .then(resp => {
                 if (btn) { btn.innerText = 'Retrained!'; btn.disabled = false; }
