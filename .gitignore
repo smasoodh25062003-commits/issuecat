@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+
+# Large ML artifacts (train on deploy or use Docker volume)
+dashboard_app/backend/bert_model/model.safetensors
+dashboard_app/backend/*.pkl
+dashboard_app/backend/model_cache*.pkl
+data/model_cache/
+
+# Sample / local data (optional uploads at runtime)
+*.xlsx
