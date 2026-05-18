@@ -1,4 +1,4 @@
-/* ====================   NeuroSight — app.js
+/* ===========================`n   NeuroSight — app.js
    =========================== */
 /** Works at /, :8000, or behind nginx at /caseinsights/ */
 function apiBase() {
@@ -111,8 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
         fetchBERTStatus();
     }
 
-    // ======================================    // BERT Engine
-    // ======================================    let bertPollInterval = null;
+    // =============================================
+    // BERT Engine
+    // =============================================
+    let bertPollInterval = null;
 
     function fetchBERTStatus() {
         fetch(`${API_BASE}/api/bert/status`)
@@ -259,7 +261,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!r.ok) throw new Error('Prediction failed'); 
                 return r.json(); 
             })
-        fetch(`${API_BASE}/api/bert/predict`, { method: ''POST'' })
             .then(r => {
                 if (r.status === 499) throw new Error(''Prediction aborted by user.'');
                 if (!r.ok) throw new Error(''Prediction failed'');
@@ -314,8 +315,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // ======================================    // BERT Diff Engine
-    // ======================================    let diffData = [];       // all changed rows
+    // =============================================
+    // BERT Diff Engine
+    // =============================================
+    let diffData = [];       // all changed rows
     let diffFiltered = [];   // after search filter
     let diffPage = 0;
     const DIFF_PAGE_SIZE = 30;
@@ -1222,4 +1225,5 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 });
+
 
