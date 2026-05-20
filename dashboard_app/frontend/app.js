@@ -1,4 +1,5 @@
-/* ===========================`n   NeuroSight — app.js
+/* ===========================
+   NeuroSight — app.js
    =========================== */
 /** Works at /, :8000, or behind nginx at /caseinsights/ */
 function apiBase() {
@@ -7,6 +8,24 @@ function apiBase() {
     return window.location.origin + (m ? m[1] : '');
 }
 const API_BASE = apiBase();
+
+function uploadFileExt(name) {
+    const i = (name || '').lastIndexOf('.');
+    return i >= 0 ? name.slice(i).toLowerCase() : '';
+}
+
+async function parseUploadError(res) {
+    try {
+        const data = await res.json();
+        const d = data.detail;
+        if (typeof d === 'string') return d;
+        if (Array.isArray(d)) return d.map(x => x.msg || JSON.stringify(x)).join('; ');
+    } catch (_) { /* not JSON */ }
+    if (res.status === 504 || res.status === 502) {
+        return 'Server timed out while processing (large files can take several minutes). Ask admin to increase nginx proxy_read_timeout.';
+    }
+    return `Upload failed (HTTP ${res.status})`;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     const fileInput = document.getElementById('file-input');
@@ -54,50 +73,75 @@ document.addEventListener('DOMContentLoaded', () => {
     fileInput.addEventListener('change', e => { if (e.target.files.length) handleFileUpload(e.target.files[0]); });
 
     // --- File Upload ---
-    function handleFileUpload(file) {
-        if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.csv')) {
-            showToast('Please upload a valid .xlsx or .csv file', 'error'); return;
+    async function handleFileUpload(file) {
+        const ext = uploadFileExt(file.name);
+        if (ext === '.pdf') {
+            showToast('PDF cannot be uploaded. Export cases as Excel (.xlsx) or CSV, then upload that file.', 'error');
+            return;
+        }
+        if (ext !== '.xlsx' && ext !== '.csv') {
+            showToast(`Unsupported file type "${ext || 'unknown'}". Use .xlsx or .csv only.`, 'error');
+            return;
         }
         const formData = new FormData();
         formData.append('file', file);
         loadingOverlay.style.display = 'flex';
+        const loadingMsg = document.getElementById('loading-msg');
+        if (loadingMsg) {
+            loadingMsg.innerText = 'Processing your file (large exports may take 2–5 minutes)...';
+        }
 
-        fetch(`${API_BASE}/api/upload`, { method: 'POST', body: formData })
-            .then(res => { if (!res.ok) throw new Error('Upload failed'); return res.json(); })
-            .then(data => {
-                loadingOverlay.style.display = 'none';
-                document.getElementById('loading-abort-btn').style.display = 'none';
-                currentLoadingAction = null;
-                collapseUpload(file.name);
+        const controller = new AbortController();
+        const timeoutMs = 600000;
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-                validCategories = data.valid_categories || [];
-                globalData = data.table || [];
-
-                // Populate override datalist
-                const dl = document.getElementById('override-datalist');
-                dl.innerHTML = validCategories.map(c => `<option value="${c}">`).join('');
-
-                // Show all sections
-                ['stats-grid', 'charts-section', 'analytics-section',
-                    'leaderboard-section', 'benchmark-section', 'table-section'].forEach(id => {
-                        document.getElementById(id).style.display = id === 'stats-grid' ? 'grid' :
-                            (id === 'charts-section' || id === 'analytics-section') ? 'grid' : 'block';
-                    });
-
-                updateStats(data.summary, data.benchmark);
-                renderCharts(data.summary);
-                renderAnalytics(data.analytics);
-                renderAgents(data.analytics?.agents || []);
-                if (data.benchmark) renderBenchmark(data.benchmark);
-                renderTable(globalData, null);
-                renderReviewedTable();
-            })
-            .catch(err => {
-                loadingOverlay.style.display = 'none';
-                document.getElementById('loading-abort-btn').style.display = 'none';
-                currentLoadingAction = null;
-                showToast('Error: ' + err.message + '. Make sure the backend is running.', 'error');
+        try {
+            const res = await fetch(`${API_BASE}/api/upload`, {
+                method: 'POST',
+                body: formData,
+                signal: controller.signal,
             });
+            if (!res.ok) throw new Error(await parseUploadError(res));
+            const data = await res.json();
+
+            loadingOverlay.style.display = 'none';
+            document.getElementById('loading-abort-btn').style.display = 'none';
+            currentLoadingAction = null;
+            collapseUpload(file.name);
+
+            validCategories = data.valid_categories || [];
+            globalData = data.table || [];
+
+            const dl = document.getElementById('override-datalist');
+            dl.innerHTML = validCategories.map(c => `<option value="${c}">`).join('');
+
+            ['stats-grid', 'charts-section', 'analytics-section',
+                'leaderboard-section', 'benchmark-section', 'table-section'].forEach(id => {
+                    document.getElementById(id).style.display = id === 'stats-grid' ? 'grid' :
+                        (id === 'charts-section' || id === 'analytics-section') ? 'grid' : 'block';
+                });
+
+            updateStats(data.summary, data.benchmark);
+            renderCharts(data.summary);
+            renderAnalytics(data.analytics);
+            renderAgents(data.analytics?.agents || []);
+            if (data.benchmark) renderBenchmark(data.benchmark);
+            renderTable(globalData, null);
+            renderReviewedTable();
+            showToast(`Loaded ${globalData.length} cases successfully.`, 'success');
+        } catch (err) {
+            loadingOverlay.style.display = 'none';
+            document.getElementById('loading-abort-btn').style.display = 'none';
+            currentLoadingAction = null;
+            if (loadingMsg) loadingMsg.innerText = 'Training AI on your data...';
+            const msg = err.name === 'AbortError'
+                ? 'Upload timed out after 10 minutes. Try a smaller file or increase nginx proxy_read_timeout on the server.'
+                : (err.message || String(err));
+            showToast(msg, 'error');
+            console.error('Upload error:', err);
+        } finally {
+            clearTimeout(timeoutId);
+        }
     }
 
     function collapseUpload(name) {
@@ -260,11 +304,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (r.status === 499) throw new Error('Prediction aborted by user.');
                 if (!r.ok) throw new Error('Prediction failed'); 
                 return r.json(); 
-            })
-            .then(r => {
-                if (r.status === 499) throw new Error(''Prediction aborted by user.'');
-                if (!r.ok) throw new Error(''Prediction failed'');
-                return r.json();
             })
             .then(data => {
                 document.getElementById('loading-overlay').style.display = 'none';
@@ -1225,5 +1264,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 });
+
 
 

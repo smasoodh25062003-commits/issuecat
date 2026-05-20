@@ -64,8 +64,8 @@
                                 d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                         </svg>
                         <h3>Drag & Drop your dataset here</h3>
-                        <p>Supports .xlsx and .csv · AI trains on your labeled data</p>
-                        <input type="file" id="file-input" accept=".xlsx,.csv" class="file-input">
+                        <p>Supports .xlsx and .csv only (not PDF) · large files may take a few minutes</p>
+                        <input type="file" id="file-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="file-input">
                         <button class="btn-primary" onclick="document.getElementById('file-input').click()">Browse
                             Files</button>
                     </div>
@@ -433,7 +433,7 @@
     </div>
 
     <div id="toast-container" class="toast-container"></div>
-    <script src="app.js"></script>
+    <script src="app.js?v=2"></script>
 </body>
 
 </html>

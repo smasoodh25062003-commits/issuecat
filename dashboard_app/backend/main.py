@@ -52,17 +52,43 @@ current_df_ref = None   # reference to last uploaded DataFrame for active learni
 FEEDBACK_PATH = os.path.join(os.path.dirname(__file__), "feedback.json")
 
 
+def _load_upload_dataframe(filename: str, contents: bytes) -> pd.DataFrame:
+    """Parse uploaded spreadsheet; raise HTTPException with a clear message on failure."""
+    name = (filename or "").strip()
+    ext = os.path.splitext(name)[1].lower()
+    if ext == ".pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="PDF is not supported. Export your cases as Excel (.xlsx) or CSV, then upload that file.",
+        )
+    if ext not in (".xlsx", ".csv"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext or '(none)'}'. Upload .xlsx or .csv only.",
+        )
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    try:
+        if ext == ".csv":
+            return pd.read_csv(io.BytesIO(contents))
+        return pd.read_excel(io.BytesIO(contents), engine="openpyxl")
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not read spreadsheet: {e}. Save as .xlsx or .csv and try again.",
+        ) from e
+
+
 @app.post("/api/upload")
 async def upload_file(file: UploadFile = File(...)):
     global current_dataset, current_df_ref
-    if not (file.filename.endswith('.xlsx') or file.filename.endswith('.csv')):
-        raise HTTPException(status_code=400, detail="Upload an .xlsx or .csv file.")
     if predictor is None:
         raise HTTPException(status_code=500, detail="Predictor not initialized.")
     try:
         contents = await file.read()
-        df = pd.read_csv(io.BytesIO(contents)) if file.filename.endswith('.csv') \
-            else pd.read_excel(io.BytesIO(contents))
+        df = _load_upload_dataframe(file.filename or "", contents)
+        if df.empty:
+            raise HTTPException(status_code=400, detail="Spreadsheet has no data rows.")
         result = predictor.predict(df)
         # Store dataset: include Combined_Text for active learning
         df_full = df.fillna("")
